@@ -28,7 +28,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # Frost Checker
 
-0 7,19 * * * bmead  /home/bmead/frostchecker/venv/bin/python /home/bmead/frostchecker/frostchecker2.py >> /home/bmead/frostchecker/frostchecker2.log 2>&1
+0 7,19 * * * bmead  /home/bmead/frostchecker/venv/bin/python /home/bmead/frostchecker/frostchecker.py >> /home/bmead/frostchecker/frostchecker.log 2>&1
 
-#20 13 * * * bmead  /home/bmead/frostchecker/venv/bin/python /home/bmead/frostchecker/frostchecker2.py >> /home/bmead/frostchecker/frostchecker2.log 2>&1
+#20 13 * * * bmead  /home/bmead/frostchecker/venv/bin/python /home/bmead/frostchecker/frostchecker.py >> /home/bmead/frostchecker/frostchecker.log 2>&1
 
