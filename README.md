@@ -14,7 +14,7 @@ Scrapes the [National Weather Service](https://forecast.weather.gov/) forecast p
 
 Each run fetches the NWS forecast page for a fixed location, parses the current temperature and any active alert panels, and sends messages over SMTP to your carrier's email-to-SMS gateway. There's no API key — it scrapes the public forecast page.
 
-The location is hard-coded in `NWS_URL` near the top of [`frostchecker2.py`](frostchecker2.py#L31-L34):
+The location is hard-coded in `NWS_URL` near the top of [`frostchecker.py`](frostchecker.py#L31-L34):
 
 ```python
 NWS_URL = (
@@ -42,7 +42,7 @@ source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
 cp .env.example .env            # then edit .env with your SMTP + recipient details
-python frostchecker2.py
+python frostchecker.py
 ```
 
 `.env` holds your credentials and is git-ignored — create it from [`.env.example`](.env.example) and never commit it.
@@ -59,7 +59,7 @@ All settings are read from `.env` (see [`.env.example`](.env.example)):
 | `SMTP_PASS` | **yes** | — | Gmail requires an **App Password**, not your account password |
 | `RECIPIENT_SMS` | **yes** | — | Comma-separated carrier gateway addresses (multiple supported) |
 | `FROST_THRESHOLD` | no | `32` | Alert fires when temp is **at or below** this °F |
-| `HISTORY_FILE` | no | `frostchecker_history.csv` | CSV history path (`frostchecker2.py` only) |
+| `HISTORY_FILE` | no | `frostchecker_history.csv` | Path for the CSV run history |
 
 ### Gmail App Password
 
@@ -80,13 +80,6 @@ Set `RECIPIENT_SMS` to `<10-digit-number>@<gateway>`:
 For multiple recipients, comma-separate them:
 `RECIPIENT_SMS=5551234567@tmomail.net,5559876543@vtext.com`
 
-## The two scripts
-
-| Script | Description |
-| --- | --- |
-| **`frostchecker2.py`** *(recommended)* | Frost **and** severe-weather alerts, multiple recipients, shortened links, and CSV history logging |
-| `frostchecker.py` | Minimal frost-only alerter, single recipient — kept for reference |
-
 ## Deployment (Linux + cron)
 
 Clone to a stable path and schedule with cron, using the venv's Python by **absolute path** (cron runs with a minimal environment):
@@ -98,12 +91,12 @@ crontab -e
 Add a line — this example runs at 7:00 AM and 7:00 PM daily (matching the included [`crontab`](crontab)):
 
 ```
-0 7,19 * * * /home/USER/frostchecker/venv/bin/python /home/USER/frostchecker/frostchecker2.py >> /home/USER/frostchecker/frostchecker2.log 2>&1
+0 7,19 * * * /home/USER/frostchecker/venv/bin/python /home/USER/frostchecker/frostchecker.py >> /home/USER/frostchecker/frostchecker.log 2>&1
 ```
 
 - Replace `USER` and the paths to match your install.
 - Adjust the schedule fields (`minute hour day month weekday`) as needed.
-- `stdout`/`stderr` append to `frostchecker2.log`, which is git-ignored.
+- `stdout`/`stderr` append to `frostchecker.log`, which is git-ignored.
 
 ## Output & logging
 
@@ -116,14 +109,13 @@ Each run prints its status to the console (current temp, whether alerts fired) a
 | `frost_alert` | `YES` / `NO` |
 | `weather_alerts` | `Wind Advisory ...` or `None` |
 
-Under cron, all console output is also captured in `frostchecker2.log`.
+Under cron, all console output is also captured in `frostchecker.log`.
 
 ## Project layout
 
 ```
 frostchecker/
-├── frostchecker2.py   # recommended: frost + severe-weather alerts, CSV history
-├── frostchecker.py    # minimal frost-only variant
+├── frostchecker.py    # the alerter: frost + severe-weather checks, CSV history
 ├── requirements.txt   # Python dependencies
 ├── crontab            # example system crontab entry
 ├── .env.example       # template for your .env (copy and fill in)
