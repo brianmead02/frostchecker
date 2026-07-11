@@ -1,0 +1,1 @@
+"""frostchecker application package."""

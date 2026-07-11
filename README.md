@@ -1,34 +1,32 @@
 # frostchecker
 
-Scrapes the [National Weather Service](https://forecast.weather.gov/) forecast page and sends **email-to-SMS alerts** for frost and severe weather.
+Scrapes the [National Weather Service](https://forecast.weather.gov/) forecast page and sends **email-to-SMS alerts** for frost and severe weather — with a web UI to configure it and review history, backed by PostgreSQL and deployed with Docker Compose.
 
 ## Features
 
 - **Frost alerts** when the current temperature is at or below a configurable threshold
 - **Severe/hazardous weather alerts** — warnings, watches, advisories, statements, and emergencies
-- **Multiple recipients** via carrier email-to-SMS gateways
-- **Shortened forecast link** (TinyURL) included in each message
-- **CSV history** logging every run for later review
+- **Web UI** to set the threshold, location (lat/lon), and SMS recipients — no file editing
+- **History dashboard** to review past runs and the alerts they fired
+- **Scheduled worker** runs checks automatically on a cron schedule
+- **PostgreSQL-backed** — settings and run history persist across restarts
 
-## How it works
+## Architecture
 
-Each run fetches the NWS forecast page for a fixed location, parses the current temperature and any active alert panels, and sends messages over SMTP to your carrier's email-to-SMS gateway. There's no API key — it scrapes the public forecast page.
+Four containers, orchestrated by [`docker-compose.yml`](docker-compose.yml):
 
-The location is hard-coded in `NWS_URL` near the top of [`frostchecker.py`](frostchecker.py#L31-L34):
+| Service | Stack | Role |
+| --- | --- | --- |
+| `nginx` | Nginx | reverse proxy, publishes port **80** |
+| `web` | FastAPI + Uvicorn | config editor + history dashboard |
+| `worker` | APScheduler | runs the check on the `CHECK_CRON` schedule |
+| `db` | PostgreSQL 16 | stores settings, recipients, and run history |
 
-```python
-NWS_URL = (
-    "https://forecast.weather.gov/MapClick.php"
-    "?lat=41.4925964&lon=-87.0945374"
-)
-```
-
-To change location, open your area's page on [forecast.weather.gov](https://forecast.weather.gov/) and copy the `lat` / `lon` values from the resulting URL into `NWS_URL`.
+`web` and `worker` share one image built from [`app/`](app/). Application settings (threshold, location, recipients) live in the database and are edited in the UI; **SMTP secrets stay in `.env`** and are never shown in the browser.
 
 ## Requirements
 
-- **Python 3.9+** (the code uses `list[str]` type hints)
-- Dependencies in [`requirements.txt`](requirements.txt): `requests`, `beautifulsoup4`, `python-dotenv`
+- Docker + Docker Compose
 
 ## Quickstart
 
@@ -36,39 +34,40 @@ To change location, open your area's page on [forecast.weather.gov](https://fore
 git clone https://github.com/brianmead02/frostchecker.git
 cd frostchecker
 
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
-
-pip install -r requirements.txt
-
-cp .env.example .env            # then edit .env with your SMTP + recipient details
-python frostchecker.py
+cp .env.example .env       # set POSTGRES_PASSWORD and your SMTP credentials
+docker compose up -d --build
 ```
 
-`.env` holds your credentials and is git-ignored — create it from [`.env.example`](.env.example) and never commit it.
+Then open **http://localhost** and:
+
+1. Go to **Settings** → set the frost threshold and your location (lat/lon).
+2. Add one or more **SMS recipients** (carrier email-to-SMS gateway addresses).
+3. Click **Run check now** to test, or let the scheduled worker run it.
 
 ## Configuration
 
-All settings are read from `.env` (see [`.env.example`](.env.example)):
+Infrastructure and secrets are set in `.env` (see [`.env.example`](.env.example)); everything else is managed in the web UI.
 
-| Variable | Required | Default | Notes |
-| --- | --- | --- | --- |
-| `SMTP_HOST` | no | `smtp.gmail.com` | SMTP server |
-| `SMTP_PORT` | no | `587` | SMTP port (STARTTLS) |
-| `SMTP_USER` | **yes** | — | SMTP username / from-address |
-| `SMTP_PASS` | **yes** | — | Gmail requires an **App Password**, not your account password |
-| `RECIPIENT_SMS` | **yes** | — | Comma-separated carrier gateway addresses (multiple supported) |
-| `FROST_THRESHOLD` | no | `32` | Alert fires when temp is **at or below** this °F |
-| `HISTORY_FILE` | no | `frostchecker_history.csv` | Path for the CSV run history |
+### Environment (`.env`)
 
-### Gmail App Password
+| Variable | Purpose |
+| --- | --- |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | PostgreSQL credentials |
+| `DATABASE_URL` | App connection string (must match the Postgres creds; host is `db`) |
+| `SMTP_HOST` / `SMTP_PORT` | SMTP server (defaults: `smtp.gmail.com` / `587`) |
+| `SMTP_USER` / `SMTP_PASS` | SMTP login — **Gmail requires an [App Password](https://myaccount.google.com/apppasswords)** |
+| `CHECK_CRON` | Worker schedule, 5-field cron in **UTC** (default `0 7,19 * * *`) |
+| `FROST_THRESHOLD` / `NWS_LAT` / `NWS_LON` | Seed values for the first run only; edit live values in the UI |
 
-If you use Gmail for `SMTP_USER`, generate an App Password at
-<https://myaccount.google.com/apppasswords> and use it for `SMTP_PASS`.
+### Managed in the UI
+
+- **Frost threshold** (°F) — alert fires at or below this value
+- **Location** — latitude/longitude (copy them from your area's URL on forecast.weather.gov)
+- **SMS recipients** — add/remove carrier gateway addresses
 
 ### Carrier email-to-SMS gateways
 
-Set `RECIPIENT_SMS` to `<10-digit-number>@<gateway>`:
+Recipients use the form `<10-digit-number>@<gateway>`:
 
 | Carrier | Gateway |
 | --- | --- |
@@ -77,49 +76,57 @@ Set `RECIPIENT_SMS` to `<10-digit-number>@<gateway>`:
 | Verizon | `number@vtext.com` |
 | Sprint | `number@messaging.sprintpcs.com` |
 
-For multiple recipients, comma-separate them:
-`RECIPIENT_SMS=5551234567@tmomail.net,5559876543@vtext.com`
+## Web UI
 
-## Deployment (Linux + cron)
+| Page | What it does |
+| --- | --- |
+| **Dashboard** (`/`) | Current settings, recent runs, and a **Run check now** button |
+| **Settings** (`/settings`) | Edit threshold + location; add/remove SMS recipients |
+| **History** (`/history`) | Paginated run history with the weather alerts each run detected |
 
-Clone to a stable path and schedule with cron, using the venv's Python by **absolute path** (cron runs with a minimal environment):
+> **No authentication.** The UI is intended for a trusted/private network. Do not expose port 80 to the public internet without adding your own auth or network restrictions.
+
+## Operations
 
 ```bash
-crontab -e
+docker compose up -d --build     # start / rebuild
+docker compose logs -f worker    # watch scheduled checks
+docker compose logs -f web       # watch the web app
+docker compose down              # stop (data persists in the pgdata volume)
+docker compose down -v           # stop and DELETE the database volume
 ```
 
-Add a line — this example runs at 7:00 AM and 7:00 PM daily (matching the included [`crontab`](crontab)):
+Change the schedule by editing `CHECK_CRON` in `.env` and running `docker compose up -d`.
 
-```
-0 7,19 * * * /home/USER/frostchecker/venv/bin/python /home/USER/frostchecker/frostchecker.py >> /home/USER/frostchecker/frostchecker.log 2>&1
-```
+### Importing legacy CSV history (optional)
 
-- Replace `USER` and the paths to match your install.
-- Adjust the schedule fields (`minute hour day month weekday`) as needed.
-- `stdout`/`stderr` append to `frostchecker.log`, which is git-ignored.
-
-## Output & logging
-
-Each run prints its status to the console (current temp, whether alerts fired) and appends a row to the CSV history:
-
-| Column | Example |
-| --- | --- |
-| `timestamp` | `2026-04-02 07:37:43` |
-| `temperature_f` | `40` |
-| `frost_alert` | `YES` / `NO` |
-| `weather_alerts` | `Wind Advisory ...` or `None` |
-
-Under cron, all console output is also captured in `frostchecker.log`.
+If you have a `frostchecker_history.csv` from the standalone version, uncomment the `volumes` block on the `web` service in [`docker-compose.yml`](docker-compose.yml) before the first startup. It is imported once, only while the history table is empty.
 
 ## Project layout
 
 ```
 frostchecker/
-├── frostchecker.py    # the alerter: frost + severe-weather checks, CSV history
-├── requirements.txt   # Python dependencies
-├── crontab            # example system crontab entry
-├── .env.example       # template for your .env (copy and fill in)
+├── docker-compose.yml       # 4-service stack (nginx, web, worker, db)
+├── .env.example             # DB + SMTP + schedule config template
+├── nginx/
+│   └── default.conf         # reverse proxy → web:8000
+├── app/                     # shared image for web + worker
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   ├── worker.py            # APScheduler entrypoint
+│   └── frostchecker/
+│       ├── config.py        # env config + NWS URL builder
+│       ├── db.py            # SQLAlchemy engine/session
+│       ├── models.py        # Settings, Recipient, RunHistory, WeatherAlert
+│       ├── bootstrap.py     # create tables, seed, optional CSV import
+│       ├── checker.py       # scraping + SMS + run logging
+│       └── web/             # FastAPI app + Jinja2 templates
+├── frostchecker.py          # legacy standalone script (pre-Docker)
+├── requirements.txt         # legacy deps for frostchecker.py
+├── crontab                  # legacy host-cron example for the standalone script
 └── README.md
 ```
 
-Generated CSV history and `.log` files are created at runtime and are git-ignored.
+## Legacy standalone script
+
+The original single-file version, [`frostchecker.py`](frostchecker.py), still works without Docker — configured entirely via `.env` (`FROST_THRESHOLD`, `RECIPIENT_SMS`) and scheduled with the host [`crontab`](crontab), logging to a local CSV. It's kept for reference; the Dockerized stack above is the recommended way to run frostchecker.

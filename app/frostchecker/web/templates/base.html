@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}frostchecker{% endblock %}</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      margin: 0; line-height: 1.5; color: #1a1a1a; background: #f5f7fa;
+    }
+    header {
+      background: #1f3a5f; color: #fff; padding: 0.9rem 1.5rem;
+      display: flex; align-items: center; gap: 1.5rem;
+    }
+    header .brand { font-weight: 700; font-size: 1.1rem; }
+    header nav a { color: #cfe0f5; text-decoration: none; margin-right: 1rem; }
+    header nav a:hover { color: #fff; }
+    main { max-width: 900px; margin: 1.5rem auto; padding: 0 1.5rem; }
+    h1 { font-size: 1.4rem; margin: 0 0 1rem; }
+    h2 { font-size: 1.1rem; margin: 1.5rem 0 0.6rem; }
+    .card {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 8px;
+      padding: 1.2rem; margin-bottom: 1.2rem;
+    }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid #edf0f4; }
+    th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: #5a6b7e; }
+    label { display: block; font-size: 0.85rem; color: #44576b; margin: 0.7rem 0 0.2rem; }
+    input[type=text], input[type=number] {
+      width: 100%; padding: 0.5rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem;
+    }
+    button {
+      background: #2563eb; color: #fff; border: 0; border-radius: 6px;
+      padding: 0.55rem 1rem; font-size: 0.9rem; cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    button.danger { background: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
+    button.secondary { background: #475569; }
+    .flash {
+      background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;
+      padding: 0.7rem 1rem; border-radius: 6px; margin-bottom: 1rem;
+    }
+    .badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .badge.yes { background: #fee2e2; color: #991b1b; }
+    .badge.no { background: #e2e8f0; color: #475569; }
+    .muted { color: #6b7a8d; font-size: 0.85rem; }
+    .inline-form { display: inline; }
+    .row { display: flex; gap: 1rem; flex-wrap: wrap; }
+    .row > div { flex: 1; min-width: 180px; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0f141a; color: #e5e9ef; }
+      .card { background: #182029; border-color: #2a3644; }
+      th, td { border-color: #263140; }
+      input[type=text], input[type=number] { background: #0f141a; color: #e5e9ef; border-color: #33414f; }
+      .muted { color: #93a1b2; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="brand">❄ frostchecker</span>
+    <nav>
+      <a href="/">Dashboard</a>
+      <a href="/settings">Settings</a>
+      <a href="/history">History</a>
+    </nav>
+  </header>
+  <main>
+    {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

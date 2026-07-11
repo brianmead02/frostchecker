@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}History — frostchecker{% endblock %}
+{% block content %}
+<h1>Run history</h1>
+
+<div class="card">
+  {% if runs %}
+  <table>
+    <thead>
+      <tr><th>Checked at (UTC)</th><th>Temp</th><th>Frost</th><th>Weather alerts</th></tr>
+    </thead>
+    <tbody>
+      {% for run in runs %}
+      <tr>
+        <td>{{ run.checked_at.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+        <td>{{ run.temperature_f }}°F</td>
+        <td>{% if run.frost_alert %}<span class="badge yes">YES</span>{% else %}<span class="badge no">no</span>{% endif %}</td>
+        <td>
+          {% if run.alerts %}{{ run.alerts|map(attribute="alert_text")|join(" | ") }}{% else %}<span class="muted">None</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No runs recorded yet.</p>
+  {% endif %}
+</div>
+
+<div style="display:flex;justify-content:space-between;">
+  {% if page > 1 %}<a href="/history?page={{ page - 1 }}"><button type="button" class="secondary">← Newer</button></a>{% else %}<span></span>{% endif %}
+  {% if has_next %}<a href="/history?page={{ page + 1 }}"><button type="button" class="secondary">Older →</button></a>{% endif %}
+</div>
+{% endblock %}
