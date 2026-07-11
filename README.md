@@ -24,6 +24,8 @@ Four containers, orchestrated by [`docker-compose.yml`](docker-compose.yml):
 
 `web` and `worker` share one image built from [`app/`](app/). Application settings (threshold, location, recipients) live in the database and are edited in the UI; **SMTP secrets stay in `.env`** and are never shown in the browser.
 
+See **[ARCHITECTURE.md](ARCHITECTURE.md)** for component and data-model diagrams and the design rationale, and **[DEPLOYMENT.md](DEPLOYMENT.md)** for full deployment, operations, backup, and hardening guidance.
+
 ## Requirements
 
 - Docker + Docker Compose
@@ -98,9 +100,7 @@ docker compose down -v           # stop and DELETE the database volume
 
 Change the schedule by editing `CHECK_CRON` in `.env` and running `docker compose up -d`.
 
-### Importing legacy CSV history (optional)
-
-If you have a `frostchecker_history.csv` from the standalone version, uncomment the `volumes` block on the `web` service in [`docker-compose.yml`](docker-compose.yml) before the first startup. It is imported once, only while the history table is empty.
+For **backups, data persistence, production hardening (TLS/auth), troubleshooting, and legacy CSV import**, see **[DEPLOYMENT.md](DEPLOYMENT.md)**.
 
 ## Project layout
 
@@ -124,6 +124,8 @@ frostchecker/
 ├── frostchecker.py          # legacy standalone script (pre-Docker)
 ├── requirements.txt         # legacy deps for frostchecker.py
 ├── crontab                  # legacy host-cron example for the standalone script
+├── ARCHITECTURE.md          # components, data model, design decisions
+├── DEPLOYMENT.md            # deploy, operate, back up, harden
 └── README.md
 ```
 
