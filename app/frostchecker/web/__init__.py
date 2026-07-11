@@ -1,0 +1,1 @@
+"""frostchecker web (FastAPI) package."""

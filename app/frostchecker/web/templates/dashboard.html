@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — frostchecker{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+
+<div class="card">
+  <div class="row">
+    <div>
+      <div class="muted">Frost threshold</div>
+      <div style="font-size:1.6rem;font-weight:700;">{{ settings.frost_threshold }}°F</div>
+    </div>
+    <div>
+      <div class="muted">Location (lat, lon)</div>
+      <div style="font-size:1.1rem;">{{ "%.4f"|format(settings.nws_lat) }}, {{ "%.4f"|format(settings.nws_lon) }}</div>
+    </div>
+    <div>
+      <div class="muted">Active recipients</div>
+      <div style="font-size:1.6rem;font-weight:700;">{{ recipients|selectattr("active")|list|length }}</div>
+    </div>
+    <div>
+      <div class="muted">Schedule (worker)</div>
+      <div style="font-size:1.1rem;"><code>{{ check_cron }}</code></div>
+    </div>
+  </div>
+  <form class="inline-form" method="post" action="/run-now" style="margin-top:1rem;">
+    <button type="submit">Run check now</button>
+  </form>
+  <a href="/settings"><button type="button" class="secondary">Edit settings</button></a>
+</div>
+
+<h2>Recent runs</h2>
+<div class="card">
+  {% if recent %}
+  <table>
+    <thead>
+      <tr><th>Checked at (UTC)</th><th>Temp</th><th>Frost</th><th>Weather alerts</th></tr>
+    </thead>
+    <tbody>
+      {% for run in recent %}
+      <tr>
+        <td>{{ run.checked_at.strftime("%Y-%m-%d %H:%M") }}</td>
+        <td>{{ run.temperature_f }}°F</td>
+        <td>{% if run.frost_alert %}<span class="badge yes">YES</span>{% else %}<span class="badge no">no</span>{% endif %}</td>
+        <td>
+          {% if run.alerts %}{{ run.alerts|map(attribute="alert_text")|join(" | ") }}{% else %}<span class="muted">None</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No runs yet. Click <strong>Run check now</strong> or wait for the scheduled worker.</p>
+  {% endif %}
+</div>
+{% endblock %}
